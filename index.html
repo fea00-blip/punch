@@ -158,6 +158,13 @@
     <div class="msg" id="rptMsg"></div>
   </div>
   <div class="card">
+    <h3>薪資明細表</h3>
+    <label>計薪月份</label><input type="month" id="payMonth">
+    <button class="act" id="btnPay">產出薪資明細表</button>
+    <div class="msg" id="payMsg"></div>
+    <p class="note">比照公司「員工薪資明細表」格式，依已核准的加班紀錄與試算表「薪資設定」「薪資調整」的金額計算。產出的檔案只有試算表擁有者的 Google 帳號能開啟，送交前請逐項核對。</p>
+  </div>
+  <div class="card">
     <h3>辦公室座標</h3>
     <div id="officeInfo" class="note"></div>
     <button class="act" id="btnOffice">以我目前位置設為辦公室</button>
@@ -269,7 +276,7 @@
   });
   $('who').textContent = '部門打卡';
   if (TOKEN) start(); else show('login');
-  $('mineMonth').value = $('rptMonth').value = thisMonth();
+  $('mineMonth').value = $('rptMonth').value = $('payMonth').value = thisMonth();
 
   /* 定位 */
   function locate() {
@@ -430,6 +437,16 @@
       alert(r.name + ' 的新初始密碼：' + r.pin + '\n請轉告當事人，首次登入時須自行改密碼。');
       loadMgr();
     }).catch(function (e) { alert(errText(e)); });
+  });
+  $('btnPay').addEventListener('click', function () {
+    if (!$('payMonth').value) return setMsg('payMsg', '請選擇計薪月份', 'bad');
+    $('btnPay').disabled = true; setMsg('payMsg', '計算中，約需十幾秒…');
+    run('api_payroll', $('payMonth').value).then(function (r) {
+      $('payMsg').className = 'msg ok';
+      $('payMsg').innerHTML = '已產出 ' + esc(r.count) + ' 人的薪資明細表（需以試算表擁有者的 Google 帳號開啟）：<a href="' + esc(r.url) + '" target="_blank">開啟試算表</a>｜<a href="' + esc(r.xlsx) + '" target="_blank">下載 Excel</a>' +
+        (r.warnings && r.warnings.length ? '<br>請確認：<br>' + r.warnings.map(esc).join('<br>') : '');
+    }).catch(function (e) { setMsg('payMsg', errText(e), 'bad'); })
+      .then(function () { $('btnPay').disabled = false; });
   });
   $('btnRpt').addEventListener('click', function () {
     $('btnRpt').disabled = true; setMsg('rptMsg', '產出中，約需十幾秒…');
