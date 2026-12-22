@@ -145,6 +145,7 @@
 
 <section id="tab-mgr">
   <div class="card"><h3>待審核</h3><div id="pending">載入中…</div></div>
+  <div class="card"><h3>本月已審核</h3><div class="scroll" id="reviewed">載入中…</div></div>
   <div class="card"><h3>今日出勤</h3><div class="scroll" id="todayAll"></div></div>
   <div class="card">
     <h3>帳號管理</h3>
@@ -409,6 +410,12 @@
           '<button class="small go" data-rev="1|' + key + '">核准</button> ' +
           '<button class="small no" data-rev="0|' + key + '">退回</button></div>';
       }).join('') : '目前沒有待審核的申請';
+      var rv = d.reviewed || [];
+      var okN = rv.filter(function (x) { return x.status === '已核准'; }).length;
+      $('reviewed').innerHTML = rv.length ? '<p class="note" style="margin:0 0 8px">共 ' + rv.length + ' 筆（核准 ' + okN + '、退回 ' + (rv.length - okN) + '），依審核時間由新到舊</p>' + rv.map(function (x) {
+        return '<div class="item"><div class="t">' + esc(x.name) + ' <span class="tag">' + esc(x.kindName) + '</span> ' + statusTag(x.status) + '</div>' +
+          '<div class="d">' + esc(x.desc) + '<br>' + esc(x.reason) + '<br>審核：' + esc(x.reviewer) + '　' + esc(x.when) + (x.comment ? '　意見：' + esc(x.comment) : '') + '</div></div>';
+      }).join('') : '本月還沒有審核過的申請';
       $('todayAll').innerHTML = '<table><tr><th>姓名</th><th>上班</th><th>下班</th><th>請假外出</th></tr>' +
         d.today.map(function (t) {
           return '<tr><td>' + esc(t.name) + '</td><td>' + esc(t.in || '－') + '</td><td>' + esc(t.out || '－') + '</td><td>' + esc(t.leave) + '</td></tr>';
