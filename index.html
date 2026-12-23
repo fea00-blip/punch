@@ -406,7 +406,7 @@
       $('pending').innerHTML = d.pending.length ? (d.pending.length > 1 ? '<button class="act" data-all="1" style="margin:0 0 6px">全部核准（' + d.pending.length + ' 筆）</button>' : '') + d.pending.map(function (p) {
         var key = esc(p.kind) + '|' + esc(p.id);
         return '<div class="item"><div class="t">' + esc(p.name) + ' <span class="tag">' + esc(p.kindName) + '</span></div>' +
-          '<div class="d">' + esc(p.desc) + '<br>' + esc(p.reason) + '</div>' +
+          '<div class="d">' + esc(p.desc) + (p.pay ? '<br><span style="color:#1a7f4b;font-weight:600">' + esc(p.pay) + '</span>' : '') + '<br>' + esc(p.reason) + '</div>' +
           '<button class="small go" data-rev="1|' + key + '">核准</button> ' +
           '<button class="small no" data-rev="0|' + key + '">退回</button></div>';
       }).join('') : '目前沒有待審核的申請';
@@ -414,7 +414,7 @@
       var okN = rv.filter(function (x) { return x.status === '已核准'; }).length;
       $('reviewed').innerHTML = rv.length ? '<p class="note" style="margin:0 0 8px">共 ' + rv.length + ' 筆（核准 ' + okN + '、退回 ' + (rv.length - okN) + '），依審核時間由新到舊</p>' + rv.map(function (x) {
         return '<div class="item"><div class="t">' + esc(x.name) + ' <span class="tag">' + esc(x.kindName) + '</span> ' + statusTag(x.status) + '</div>' +
-          '<div class="d">' + esc(x.desc) + '<br>' + esc(x.reason) + '<br>審核：' + esc(x.reviewer) + '　' + esc(x.when) + (x.comment ? '　意見：' + esc(x.comment) : '') + '</div></div>';
+          '<div class="d">' + esc(x.desc) + (x.pay ? '<br><span style="color:#1a7f4b;font-weight:600">' + esc(x.pay) + '</span>' : '') + '<br>' + esc(x.reason) + '<br>審核：' + esc(x.reviewer) + '　' + esc(x.when) + (x.comment ? '　意見：' + esc(x.comment) : '') + '</div></div>';
       }).join('') : '本月還沒有審核過的申請';
       $('todayAll').innerHTML = '<table><tr><th>姓名</th><th>上班</th><th>下班</th><th>請假外出</th></tr>' +
         d.today.map(function (t) {
