@@ -243,7 +243,8 @@
     renderToday(d.today);
     $('lvKind').innerHTML = d.leaveKinds.map(function (k) { return '<option>' + esc(k) + '</option>'; }).join('');
     unitUI();
-    if (d.me.isManager) $('navMgr').style.display = '';
+    if (d.me.isManager) { $('navMgr').style.display = ''; $('navMgr').click(); } // 主管開啟時預設進主管分頁
+    else document.querySelector('nav button[data-tab="punch"]').click();
     if (!d.officeSet) setMsg('punchMsg', '主管尚未設定辦公室座標，暫時無法打卡', 'bad');
   }).catch(function (e) { if (TOKEN) setMsg('punchMsg', errText(e), 'bad'); });
   }
