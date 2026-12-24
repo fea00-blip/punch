@@ -29,6 +29,40 @@
   .msg { min-height:24px; margin-top:12px; text-align:center; }
   .msg.ok { color:var(--ok); font-weight:700; } .msg.bad { color:var(--bad); }
   .note { color:var(--muted); font-size:13px; line-height:1.6; }
+  /* 薪資單（正式表單版型） */
+  .slip { background:#fff; border:1px solid #c9d1dc; padding:22px 20px 16px; color:#1b2430; }
+  .slip-co { text-align:center; font-size:18px; font-weight:700; }
+  .slip-ttl { text-align:center; font-size:22px; font-weight:700; letter-spacing:10px; padding-left:10px; margin:4px 0 2px; }
+  .slip-sub { text-align:center; font-size:14px; color:#5b6676; margin-bottom:12px; }
+  .slip-rule { border-top:3px double #1b2430; margin-bottom:12px; }
+  .slip table { font-size:15px; }
+  .slip-info td { border:1px solid #8c96a5; padding:7px 8px; }
+  .slip-info td.k { background:#f1f4f8; font-weight:700; text-align:center; white-space:nowrap; }
+  .slip-items { margin-top:12px; border:1px solid #8c96a5; }
+  .slip-items th { background:#1F3A68; color:#fff; padding:7px 8px; text-align:left; }
+  .slip-items td { padding:7px 8px; border-top:1px solid #dfe4ea; }
+  .slip-items .r { text-align:right; white-space:nowrap; }
+  .slip-items .l2 { border-left:1px solid #8c96a5; }
+  .slip-items tr.tot td { background:#f1f4f8; font-weight:700; border-top:1px solid #8c96a5; }
+  .slip-net { display:flex; justify-content:space-between; align-items:center; border:2px solid #1F3A68; margin-top:12px; padding:10px 14px; }
+  .slip-net .k { font-size:17px; font-weight:700; letter-spacing:3px; }
+  .slip-net .v { font-size:22px; font-weight:700; color:#1F3A68; }
+  .slip-note { margin-top:10px; font-size:14px; line-height:1.7; border:1px solid #dfe4ea; padding:8px 10px; }
+  .slip-foot { display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px 12px; margin-top:12px; font-size:13px; color:#5b6676; }
+  #printArea { display:none; }
+  @media (max-width:520px) {
+    .slip { padding:16px 10px 12px; } .slip table { font-size:13px; }
+    .slip-items th, .slip-items td, .slip-info td { padding:6px 4px; }
+    .slip-co { font-size:15px; } .slip-net .k { font-size:15px; letter-spacing:1px; } .slip-net .v { font-size:18px; }
+  }
+  @media print {
+    @page { size:A4; margin:18mm 15mm; }
+    body { background:#fff !important; }
+    body > *:not(#printArea) { display:none !important; }
+    #printArea { display:block !important; }
+    #printArea .slip { border:0; padding:0; }
+    .slip-items th, .slip-items tr.tot td, .slip-info td.k { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  }
   ul.list { list-style:none; margin:0; padding:0; }
   ul.list li { padding:8px 0; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; gap:8px; }
   ul.list li:last-child { border-bottom:0; }
@@ -110,7 +144,7 @@
   <div class="card">
     <h3>歷次薪資單</h3>
     <div id="minePay"></div>
-    <p class="note">自 115 年 12 月起，主管核定後的每一個月都會留在這裡，最新的在最上面，點月份可以展開或收合。只會顯示您自己的薪資單。</p>
+    <p class="note">自 115 年 12 月起，主管核定後的每一個月都會留在這裡，最新的在最上面，點月份可以展開或收合。每張下方的「下載 PDF」會開啟列印畫面，目的地選「另存為 PDF」即可存檔。只會顯示您自己的薪資單。</p>
   </div>
 </section>
 
@@ -192,6 +226,7 @@
 </section>
 
 </main>
+<div id="printArea"></div>
 <script>
   var $ = function (id) { return document.getElementById(id); };
   var API_URL = 'https://script.google.com/macros/s/AKfycbxRxu24LoBNA5MYDFWzcLLanavZACQuZPU6fvJBmGbKzx8JkxtQHTim1FqFL45WIHWRtw/exec';
@@ -329,20 +364,40 @@
 
   /* 我的薪資單（主管核定後才有資料；後端只回傳登入者本人的） */
   function money(n) { return Number(n || 0).toLocaleString('en-US'); }
+  var CO_NAME = '台灣整合防災工程技術顧問有限公司';
   function paySlipHtml(p, i, showName) {
-    var roc = (Number(String(p.ym).slice(0, 4)) - 1911) + ' 年 ' + Number(String(p.ym).slice(5, 7)) + ' 月';
-    var add = [['本薪', p.base], ['不定期', p.bonus], ['加班', p.ot]];
-    var cut = [['代扣繳', p.tax], ['勞退', p.pension], ['健保', p.health], ['勞保', p.labor], ['福利金', p.welfare], ['旅遊金', p.travel]];
+    var y = Number(String(p.ym).slice(0, 4)) - 1911, mo = Number(String(p.ym).slice(5, 7)), roc = y + ' 年 ' + mo + ' 月';
+    var add = [['本薪', p.base], ['不定期獎金', p.bonus], ['加班費', p.ot]];
+    var cut = [['代扣繳', p.tax], ['勞退自提', p.pension], ['健保費', p.health], ['勞保費', p.labor], ['福利金', p.welfare], ['旅遊金', p.travel]];
     var sum = function (a) { return a.reduce(function (s, x) { return s + Number(x[1] || 0); }, 0); };
-    var R = ' style="text-align:right"';
-    var rows = function (a) { return a.filter(function (x) { return Number(x[1]); }).map(function (x) { return '<tr><td>' + x[0] + '</td><td' + R + '>' + money(x[1]) + '</td></tr>'; }).join(''); };
+    var amt = function (n) { return Number(n) ? money(n) : '－'; };
+    var rows = '';
+    for (var k = 0; k < cut.length; k++) {
+      rows += '<tr><td>' + (add[k] ? add[k][0] : '') + '</td><td class="r">' + (add[k] ? amt(add[k][1]) : '') + '</td><td class="l2">' + cut[k][0] + '</td><td class="r">' + amt(cut[k][1]) + '</td></tr>';
+    }
+    var file = '薪資單_' + y + (mo < 10 ? '0' : '') + mo + '_' + p.name;
     return '<details' + (i === 0 ? ' open' : '') + ' style="margin-bottom:10px"><summary style="font-weight:600;cursor:pointer;padding:6px 0">' + (showName === true ? esc(p.name) + '　' : '') + esc(roc) + '　實付 ' + money(p.net) + ' 元</summary>' +
-      '<table><tr><th>應發項目</th><th' + R + '>金額</th></tr>' + rows(add) + '<tr><td><b>應發合計</b></td><td' + R + '><b>' + money(sum(add)) + '</b></td></tr>' +
-      '<tr><th>應扣項目</th><th' + R + '>金額</th></tr>' + rows(cut) + '<tr><td><b>應扣合計</b></td><td' + R + '><b>' + money(sum(cut)) + '</b></td></tr>' +
-      '<tr><th>實付金額</th><th' + R + '>' + money(p.net) + '</th></tr></table>' +
-      (p.note ? '<p class="note">備註：' + esc(p.note) + '</p>' : '') +
-      '<p class="note">' + esc(p.company) + ' ' + esc(p.dept) + '｜員編 ' + esc(p.staffNo) + '｜' + esc(p.name) + '｜核定時間 ' + esc(p.when) + '</p></details>';
+      '<div class="slip" data-file="' + esc(file) + '">' +
+      '<div class="slip-co">' + CO_NAME + '</div><div class="slip-ttl">薪資單</div><div class="slip-sub">計薪月份：' + esc(roc) + '</div><div class="slip-rule"></div>' +
+      '<table class="slip-info"><tr><td class="k">員工編號</td><td>' + esc(p.staffNo) + '</td><td class="k">姓名</td><td>' + esc(p.name) + '</td><td class="k">部門</td><td>' + esc(p.dept) + '</td></tr></table>' +
+      '<table class="slip-items"><tr><th>應發項目</th><th class="r">金額（元）</th><th class="l2">應扣項目</th><th class="r">金額（元）</th></tr>' + rows +
+      '<tr class="tot"><td>應發合計</td><td class="r">' + money(sum(add)) + '</td><td class="l2">應扣合計</td><td class="r">' + money(sum(cut)) + '</td></tr></table>' +
+      '<div class="slip-net"><span class="k">實發金額</span><span class="v">新臺幣 ' + money(p.net) + ' 元</span></div>' +
+      (p.note ? '<div class="slip-note">備註：' + esc(p.note) + '</div>' : '') +
+      '<div class="slip-foot"><span>' + (p.by ? '核定人：' + esc(p.by) + '　' : '') + '核定時間：' + esc(p.when) + '</span><span>本薪資單為個人機密資料，請勿轉傳</span></div></div>' +
+      '<div style="text-align:right;margin:10px 0 4px"><button class="small go" data-slip-pdf="1">下載 PDF</button></div></details>';
   }
+  /* 下載 PDF：把這一張薪資單放進列印專用區，開啟瀏覽器列印畫面（選「另存為 PDF」）；檔名取自頁面標題 */
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest('[data-slip-pdf]') : null;
+    if (!b) return;
+    var slip = b.closest('details').querySelector('.slip'), area = $('printArea'), old = document.title;
+    area.innerHTML = ''; area.appendChild(slip.cloneNode(true));
+    document.title = slip.getAttribute('data-file');
+    var done = function () { document.title = old; area.innerHTML = ''; window.removeEventListener('afterprint', done); };
+    window.addEventListener('afterprint', done);
+    window.print();
+  });
   function loadPayslips() {
     $('minePay').textContent = '載入中…';
     run('api_myPayslips').then(function (list) {
