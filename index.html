@@ -58,6 +58,7 @@
 <nav id="nav" style="display:none">
   <button data-tab="punch" class="on">打卡</button>
   <button data-tab="mine">我的紀錄</button>
+  <button data-tab="pay">薪資單</button>
   <button data-tab="apply">申請</button>
   <button data-tab="mgr" id="navMgr" style="display:none">主管</button>
 </nav>
@@ -102,8 +103,15 @@
   </div>
   <div class="card"><h3>打卡紀錄</h3><div class="scroll" id="minePunch"></div></div>
   <div class="card"><h3>申請紀錄</h3><div id="mineApps"></div></div>
-  <div class="card"><h3>薪資單</h3><div id="minePay"></div><p class="note">主管核定後才會出現，只會顯示您自己的薪資單。</p></div>
   <p class="note">需要出勤紀錄副本時，可請主管匯出當月月報提供。</p>
+</section>
+
+<section id="tab-pay">
+  <div class="card">
+    <h3>歷次薪資單</h3>
+    <div id="minePay"></div>
+    <p class="note">自 115 年 12 月起，主管核定後的每一個月都會留在這裡，最新的在最上面，點月份可以展開或收合。只會顯示您自己的薪資單。</p>
+  </div>
 </section>
 
 <section id="tab-apply">
@@ -224,6 +232,7 @@
       document.querySelectorAll('nav button').forEach(function (x) { x.classList.toggle('on', x === b); });
       document.querySelectorAll('section').forEach(function (s) { s.classList.toggle('on', s.id === 'tab-' + b.dataset.tab); });
       if (b.dataset.tab === 'mine' && !loaded.mine) loadMine();
+      if (b.dataset.tab === 'pay' && !loaded.pay) loadPayslips();
       if (b.dataset.tab === 'mgr') loadMgr();
     });
   });
@@ -337,13 +346,20 @@
   function loadPayslips() {
     $('minePay').textContent = '載入中…';
     run('api_myPayslips').then(function (list) {
-      $('minePay').innerHTML = list.length ? list.map(paySlipHtml).join('') : '目前沒有已核定的薪資單';
+      loaded.pay = true;
+      if (!list.length) { $('minePay').textContent = '目前沒有已核定的薪資單'; return; }
+      var rocY = function (p) { return Number(String(p.ym).slice(0, 4)) - 1911; }, last = list[list.length - 1], year = null;
+      $('minePay').innerHTML = '<p class="note">共 ' + list.length + ' 個月，自 ' + rocY(last) + ' 年 ' + Number(String(last.ym).slice(5, 7)) + ' 月起</p>' +
+        list.map(function (p, i) {
+          var head = rocY(p) !== year ? '<h3 style="margin:14px 0 6px">' + rocY(p) + ' 年度</h3>' : '';
+          year = rocY(p);
+          return head + paySlipHtml(p, i);
+        }).join('');
     }).catch(function (e) { $('minePay').textContent = errText(e); });
   }
 
   /* 我的紀錄 */
   function loadMine() {
-    loadPayslips();
     $('minePunch').innerHTML = $('mineApps').innerHTML = '載入中…';
     run('api_myMonth', $('mineMonth').value).then(function (d) {
       loaded.mine = true;
@@ -520,7 +536,7 @@
     }).then(function (r) {
       if (!r) return setMsg('payOkMsg', '已取消，尚未核定', 'bad');
       setMsg('payOkMsg', '已核定 ' + r.ym + '，共 ' + r.count + ' 人：' + r.names.join('、') + (r.warnings && r.warnings.length ? '。請留意：' + r.warnings.join('；') : ''), 'ok');
-      renderAppr(r.approved); loaded.mine = false;
+      renderAppr(r.approved); loaded.pay = false;
     }).catch(function (e) { setMsg('payOkMsg', errText(e), 'bad'); })
       .then(function () { $('btnPayOk').disabled = false; });
   });
@@ -531,7 +547,7 @@
     $('btnPayNo').disabled = true; setMsg('payOkMsg', '處理中…');
     run('api_payrollRevoke', ym).then(function (r) {
       setMsg('payOkMsg', '已取消 ' + r.ym + ' 的核定（' + r.count + ' 人）', 'ok');
-      renderAppr(r.approved); loaded.mine = false;
+      renderAppr(r.approved); loaded.pay = false;
     }).catch(function (e) { setMsg('payOkMsg', errText(e), 'bad'); })
       .then(function () { $('btnPayNo').disabled = false; });
   });
