@@ -102,6 +102,7 @@
   </div>
   <div class="card"><h3>打卡紀錄</h3><div class="scroll" id="minePunch"></div></div>
   <div class="card"><h3>申請紀錄</h3><div id="mineApps"></div></div>
+  <div class="card"><h3>薪資單</h3><div id="minePay"></div><p class="note">主管核定後才會出現，只會顯示您自己的薪資單。</p></div>
   <p class="note">需要出勤紀錄副本時，可請主管匯出當月月報提供。</p>
 </section>
 
@@ -164,6 +165,10 @@
     <label>計薪月份</label><input type="month" id="payMonth">
     <button class="act" id="btnPay">產出薪資明細表</button>
     <div class="msg" id="payMsg"></div>
+    <button class="act" id="btnPayOk">核定薪資單（開放員工查看）</button>
+    <button class="small no" id="btnPayNo" style="margin-top:8px">取消這個月的核定</button>
+    <div class="msg" id="payOkMsg"></div>
+    <p class="note" id="payAppr"></p>
     <p class="note">比照公司「員工薪資明細表」格式，依已核准的加班紀錄與試算表「薪資設定」「薪資調整」的金額計算。產出的檔案只有試算表擁有者的 Google 帳號能開啟，送交前請逐項核對。</p>
   </div>
   <div class="card">
@@ -310,8 +315,32 @@
   $('btnIn').addEventListener('click', function () { punch('上班'); });
   $('btnOut').addEventListener('click', function () { punch('下班'); });
 
+  /* 我的薪資單（主管核定後才有資料；後端只回傳登入者本人的） */
+  function money(n) { return Number(n || 0).toLocaleString('en-US'); }
+  function paySlipHtml(p, i) {
+    var roc = (Number(String(p.ym).slice(0, 4)) - 1911) + ' 年 ' + Number(String(p.ym).slice(5, 7)) + ' 月';
+    var add = [['本薪', p.base], ['不定期', p.bonus], ['加班', p.ot]];
+    var cut = [['代扣繳', p.tax], ['勞退', p.pension], ['健保', p.health], ['勞保', p.labor], ['福利金', p.welfare], ['旅遊金', p.travel]];
+    var sum = function (a) { return a.reduce(function (s, x) { return s + Number(x[1] || 0); }, 0); };
+    var R = ' style="text-align:right"';
+    var rows = function (a) { return a.filter(function (x) { return Number(x[1]); }).map(function (x) { return '<tr><td>' + x[0] + '</td><td' + R + '>' + money(x[1]) + '</td></tr>'; }).join(''); };
+    return '<details' + (i === 0 ? ' open' : '') + ' style="margin-bottom:10px"><summary style="font-weight:600;cursor:pointer;padding:6px 0">' + esc(roc) + '　實付 ' + money(p.net) + ' 元</summary>' +
+      '<table><tr><th>應發項目</th><th' + R + '>金額</th></tr>' + rows(add) + '<tr><td><b>應發合計</b></td><td' + R + '><b>' + money(sum(add)) + '</b></td></tr>' +
+      '<tr><th>應扣項目</th><th' + R + '>金額</th></tr>' + rows(cut) + '<tr><td><b>應扣合計</b></td><td' + R + '><b>' + money(sum(cut)) + '</b></td></tr>' +
+      '<tr><th>實付金額</th><th' + R + '>' + money(p.net) + '</th></tr></table>' +
+      (p.note ? '<p class="note">備註：' + esc(p.note) + '</p>' : '') +
+      '<p class="note">' + esc(p.company) + ' ' + esc(p.dept) + '｜員編 ' + esc(p.staffNo) + '｜' + esc(p.name) + '｜核定時間 ' + esc(p.when) + '</p></details>';
+  }
+  function loadPayslips() {
+    $('minePay').textContent = '載入中…';
+    run('api_myPayslips').then(function (list) {
+      $('minePay').innerHTML = list.length ? list.map(paySlipHtml).join('') : '目前沒有已核定的薪資單';
+    }).catch(function (e) { $('minePay').textContent = errText(e); });
+  }
+
   /* 我的紀錄 */
   function loadMine() {
+    loadPayslips();
     $('minePunch').innerHTML = $('mineApps').innerHTML = '載入中…';
     run('api_myMonth', $('mineMonth').value).then(function (d) {
       loaded.mine = true;
@@ -412,6 +441,7 @@
           '<button class="small go" data-rev="1|' + key + '">核准</button> ' +
           '<button class="small no" data-rev="0|' + key + '">退回</button></div>';
       }).join('') : '目前沒有待審核的申請';
+      renderAppr(d.payApproved);
       var rv = d.reviewed || [];
       var okN = rv.filter(function (x) { return x.status === '已核准'; }).length;
       $('reviewed').innerHTML = rv.length ? '<p class="note" style="margin:0 0 8px">共 ' + rv.length + ' 筆（核准 ' + okN + '、退回 ' + (rv.length - okN) + '），依審核時間由新到舊</p>' + rv.map(function (x) {
@@ -457,6 +487,39 @@
       alert(r.name + ' 的新初始密碼：' + r.pin + '\n請轉告當事人，首次登入時須自行改密碼。');
       loadMgr();
     }).catch(function (e) { alert(errText(e)); });
+  });
+  function renderAppr(list) {
+    $('payAppr').innerHTML = list && list.length ? '已核定、員工看得到的月份：<br>' + list.map(function (a) {
+      return esc(a.ym) + '（' + esc(a.count) + ' 人，' + esc(a.by) + ' 於 ' + esc(a.when) + ' 核定）';
+    }).join('<br>') : '目前沒有已核定的月份，員工還看不到薪資單。';
+  }
+  $('btnPayOk').addEventListener('click', function () {
+    var ym = $('payMonth').value;
+    if (!ym) return setMsg('payOkMsg', '請選擇計薪月份', 'bad');
+    if (!confirm('確定核定 ' + ym + ' 的薪資單？\n\n核定後，每位員工可以在「我的紀錄」看到自己這個月的薪資單，看不到別人的。\n金額以現在的「薪資設定」與已核准的加班計算。')) return;
+    $('btnPayOk').disabled = true; setMsg('payOkMsg', '計算中，約需十幾秒…');
+    run('api_payrollApprove', ym, false).then(function (r) {
+      if (!r.needConfirm) return r;
+      if (!confirm('核定前請確認下列 ' + r.warnings.length + ' 項提醒：\n\n' + r.warnings.map(function (w, i) { return (i + 1) + '. ' + w; }).join('\n') + '\n\n仍要核定並開放員工查看嗎？')) return null;
+      setMsg('payOkMsg', '核定中…');
+      return run('api_payrollApprove', ym, true);
+    }).then(function (r) {
+      if (!r) return setMsg('payOkMsg', '已取消，尚未核定', 'bad');
+      setMsg('payOkMsg', '已核定 ' + r.ym + '，共 ' + r.count + ' 人：' + r.names.join('、') + (r.warnings && r.warnings.length ? '。請留意：' + r.warnings.join('；') : ''), 'ok');
+      renderAppr(r.approved); loaded.mine = false;
+    }).catch(function (e) { setMsg('payOkMsg', errText(e), 'bad'); })
+      .then(function () { $('btnPayOk').disabled = false; });
+  });
+  $('btnPayNo').addEventListener('click', function () {
+    var ym = $('payMonth').value;
+    if (!ym) return setMsg('payOkMsg', '請選擇計薪月份', 'bad');
+    if (!confirm('確定取消 ' + ym + ' 的核定？取消後員工就看不到這個月的薪資單。')) return;
+    $('btnPayNo').disabled = true; setMsg('payOkMsg', '處理中…');
+    run('api_payrollRevoke', ym).then(function (r) {
+      setMsg('payOkMsg', '已取消 ' + r.ym + ' 的核定（' + r.count + ' 人）', 'ok');
+      renderAppr(r.approved); loaded.mine = false;
+    }).catch(function (e) { setMsg('payOkMsg', errText(e), 'bad'); })
+      .then(function () { $('btnPayNo').disabled = false; });
   });
   $('btnPay').addEventListener('click', function () {
     if (!$('payMonth').value) return setMsg('payMsg', '請選擇計薪月份', 'bad');
